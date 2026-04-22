@@ -1,0 +1,20 @@
+{
+  "rules": {
+    "locations": {
+      "$sessionId": {
+        ".read": true,
+        ".write": true,
+        ".validate": "newData.hasChildren(['lat', 'lng', 'accuracy', 'timestamp']) && 
+                     newData.child('lat').isNumber() && 
+                     newData.child('lng').isNumber() &&
+                     newData.child('lat').val() >= -90 && 
+                     newData.child('lat').val() <= 90 &&
+                     newData.child('lng').val() >= -180 && 
+                     newData.child('lng').val() <= 180 &&
+                     newData.child('accuracy').isNumber() &&
+                     newData.child('timestamp').isNumber()",
+        ".indexOn": ["timestamp"]
+      }
+    }
+  }
+}

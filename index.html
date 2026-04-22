@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ShareLoc - Bagikan Lokasi Real-Time</title>
+  <meta name="description" content="Bagikan posisi Anda secara real-time dengan link publik. Pantau lokasi secara langsung via GPS.">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    :root {
+      --color-bg-primary: #ffffff;
+      --color-bg-secondary: #f8f9fa;
+      --color-bg-tertiary: #f1f3f5;
+      --color-text-primary: #212529;
+      --color-text-secondary: #6c757d;
+      --color-text-tertiary: #adb5bd;
+      --color-border-primary: rgba(0,0,0,0.4);
+      --color-border-secondary: rgba(0,0,0,0.3);
+      --color-border-tertiary: rgba(0,0,0,0.15);
+      --color-info-bg: #e6f1fb;
+      --color-info-text: #0c447c;
+      --color-success-bg: #eaf3de;
+      --color-success-text: #3b6d11;
+      --color-danger-bg: #fcebeb;
+      --color-danger-text: #a32d2d;
+      --border-radius-md: 8px;
+      --border-radius-lg: 12px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --color-bg-primary: #1a1a1a;
+        --color-bg-secondary: #2d2d2d;
+        --color-bg-tertiary: #3a3a3a;
+        --color-text-primary: #f8f9fa;
+        --color-text-secondary: #adb5bd;
+        --color-text-tertiary: #6c757d;
+        --color-border-primary: rgba(255,255,255,0.4);
+        --color-border-secondary: rgba(255,255,255,0.3);
+        --color-border-tertiary: rgba(255,255,255,0.15);
+        --color-info-bg: #0c447c;
+        --color-info-text: #b5d4f4;
+        --color-success-bg: #27500a;
+        --color-success-text: #c0dd97;
+        --color-danger-bg: #791f1f;
+        --color-danger-text: #f7c1c1;
+      }
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--color-bg-tertiary);
+      color: var(--color-text-primary);
+      line-height: 1.6;
+      min-height: 100vh;
+      padding: 1rem;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 2rem;
+      padding-top: 1rem;
+    }
+
+    .header h1 {
+      font-size: 28px;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      color: var(--color-text-primary);
+    }
+
+    .header p {
+      font-size: 14px;
+      color: var(--color-text-secondary);
+    }
+
+    .card {
+      background: var(--color-bg-primary);
+      border: 0.5px solid var(--color-border-tertiary);
+      border-radius: var(--border-radius-lg);
+      padding: 1.25rem;
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-weight: 500;
+    }
+
+    .badge-live {
+      background: var(--color-success-bg);
+      color: var(--color-success-text);
+    }
+
+    .badge-off {
+      background: var(--color-bg-secondary);
+      color: var(--color-text-secondary);
+    }
+
+    .badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .badge-live .badge-dot {
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    h2 {
+      font-size: 18px;
+      font-weight: 500;
+      color: var(--color-text-primary);
+      margin-bottom: 4px;
+    }
+
+    .sub {
+      font-size: 13px;
+      color: var(--color-text-secondary);
+    }
+
+    .map-box {
+      background: var(--color-bg-secondary);
+      border-radius: var(--border-radius-md);
+      height: 280px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      margin: 1rem 0;
+      border: 0.5px solid var(--color-border-tertiary);
+    }
+
+    .map-placeholder {
+      text-align: center;
+      color: var(--color-text-tertiary);
+    }
+
+    .map-placeholder svg {
+      stroke: var(--color-border-secondary);
+      margin-bottom: 8px;
+    }
+
+    #map-iframe, #watch-map {
+      width: 100%;
+      height: 100%;
+      border: none;
+      border-radius: var(--border-radius-md);
+      display: none;
+    }
+
+    .coords {
+      font-size: 12px;
+      color: var(--color-text-secondary);
+      font-family: 'Courier New', monospace;
+      margin-top: 4px;
+    }
+
+    .link-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .link-input {
+      flex: 1;
+      min-width: 200px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-family: 'Courier New', monospace;
+      background: var(--color-bg-secondary);
+      border: 0.5px solid var(--color-border-secondary);
+      border-radius: var(--border-radius-md);
+      color: var(--color-text-primary);
+      outline: none;
+    }
+
+    .link-input:focus {
+      border-color: var(--color-border-primary);
+    }
+
+    .btn {
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: var(--border-radius-md);
+      border: 0.5px solid var(--color-border-secondary);
+      background: transparent;
+      color: var(--color-text-primary);
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: var(--color-bg-secondary);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--color-info-bg);
+      color: var(--color-info-text);
+      border-color: transparent;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.85;
+      background: var(--color-info-bg);
+    }
+
+    .btn-danger {
+      background: var(--color-danger-bg);
+      color: var(--color-danger-text);
+      border-color: transparent;
+    }
+
+    .btn-danger:hover {
+      opacity: 0.85;
+      background: var(--color-danger-bg);
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 1rem;
+    }
+
+    .stat {
+      background: var(--color-bg-secondary);
+      border-radius: var(--border-radius-md);
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 18px;
+      font-weight: 500;
+      color: var(--color-text-primary);
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--color-text-tertiary);
+      margin-top: 2px;
+    }
+
+    .notice {
+      font-size: 12px;
+      color: var(--color-text-secondary);
+      margin-top: 8px;
+      line-height: 1.5;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--color-text-secondary);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .mode-toggle {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 1rem;
+    }
+
+    .tab {
+      flex: 1;
+      text-align: center;
+      padding: 10px;
+      font-size: 13px;
+      border-radius: var(--border-radius-md);
+      cursor: pointer;
+      border: 0.5px solid var(--color-border-tertiary);
+      color: var(--color-text-secondary);
+      background: transparent;
+      transition: all 0.15s;
+      font-weight: 400;
+    }
+
+    .tab.active {
+      background: var(--color-bg-primary);
+      border-color: var(--color-border-primary);
+      color: var(--color-text-primary);
+      font-weight: 500;
+    }
+
+    .view-share, .view-watch {
+      display: none;
+    }
+
+    .view-share.active, .view-watch.active {
+      display: block;
+    }
+
+    .accuracy-bar {
+      height: 4px;
+      background: var(--color-border-tertiary);
+      border-radius: 2px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+
+    .accuracy-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: #639922;
+      transition: width 0.5s;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 0.5px solid var(--color-border-tertiary);
+    }
+
+    .history-item:last-child {
+      border-bottom: none;
+    }
+
+    .history-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--color-border-secondary);
+      flex-shrink: 0;
+    }
+
+    .history-dot.current {
+      background: #1D9E75;
+    }
+
+    .copy-hint {
+      font-size: 11px;
+      color: var(--color-success-text);
+      margin-top: 4px;
+      min-height: 16px;
+      transition: opacity 0.3s;
+    }
+
+    .alert {
+      padding: 12px 16px;
+      border-radius: var(--border-radius-md);
+      font-size: 13px;
+      margin-bottom: 12px;
+      border: 0.5px solid;
+    }
+
+    .alert-danger {
+      background: var(--color-danger-bg);
+      color: var(--color-danger-text);
+      border-color: var(--color-danger-text);
+    }
+
+    .alert-info {
+      background: var(--color-info-bg);
+      color: var(--color-info-text);
+      border-color: var(--color-info-text);
+    }
+
+    .loading {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid var(--color-border-tertiary);
+      border-top-color: var(--color-text-primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 640px) {
+      .stat-row {
+        grid-template-columns: 1fr 1fr;
+      }
+      .stat:last-child {
+        grid-column: 1 / -1;
+      }
+    }
+
+    .footer {
+      text-align: center;
+      margin-top: 2rem;
+      padding: 1rem;
+      font-size: 12px;
+      color: var(--color-text-tertiary);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📍 ShareLoc</h1>
+      <p>Bagikan dan pantau lokasi real-time dengan link publik</p>
+    </div>
+
+    <div id="error-container"></div>
+
+    <div class="mode-toggle">
+      <button class="tab active" onclick="switchTab('share')">Bagikan Lokasi</button>
+      <button class="tab" onclick="switchTab('watch')">Pantau Lokasi</button>
+    </div>
+
+    <div class="view-share active" id="view-share">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+          <div>
+            <h2>Lokasi Saya</h2>
+            <p class="sub" id="last-update">Belum aktif</p>
+          </div>
+          <span class="badge badge-off" id="status-badge">
+            <span class="badge-dot"></span>
+            <span id="status-text">Offline</span>
+          </span>
+        </div>
+
+        <div class="map-box">
+          <div class="map-placeholder" id="map-placeholder">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+              <circle cx="12" cy="9" r="2.5"/>
+            </svg>
+            <p style="font-size:13px;margin-top:8px">Aktifkan berbagi untuk<br>melihat posisi Anda</p>
+          </div>
+          <iframe id="map-iframe" allowfullscreen></iframe>
+        </div>
+
+        <div id="coord-block" style="display:none">
+          <p class="coords" id="coords-text">—</p>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
+            <span style="font-size:11px;color:var(--color-text-tertiary)">Akurasi</span>
+            <div class="accuracy-bar" style="flex:1">
+              <div class="accuracy-fill" id="acc-fill" style="width:0%"></div>
+            </div>
+            <span style="font-size:11px;color:var(--color-text-secondary)" id="acc-text">—</span>
+          </div>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat">
+            <div class="stat-val" id="stat-updates">0</div>
+            <div class="stat-label">Update</div>
+          </div>
+          <div class="stat">
+            <div class="stat-val" id="stat-speed">—</div>
+            <div class="stat-label">Kecepatan</div>
+          </div>
+          <div class="stat">
+            <div class="stat-val" id="stat-duration">—</div>
+            <div class="stat-label">Durasi</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="section-title">Link Berbagi</p>
+        <div class="link-row">
+          <input class="link-input" id="share-link" readonly placeholder="Aktifkan lokasi untuk mendapatkan link..." value="" />
+          <button class="btn" onclick="copyLink()" id="copy-btn" disabled>Salin</button>
+        </div>
+        <p class="copy-hint" id="copy-hint"></p>
+        <p class="notice">Siapapun dengan link ini dapat memantau posisi Anda secara real-time selama sesi aktif.</p>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" id="start-btn" onclick="startSharing()" style="flex:1;padding:12px;min-width:140px">
+          Mulai Berbagi Lokasi
+        </button>
+        <button class="btn btn-danger" id="stop-btn" onclick="stopSharing()" style="display:none;flex:1;padding:12px;min-width:140px">
+          Stop Berbagi
+        </button>
+      </div>
+    </div>
+
+    <div class="view-watch" id="view-watch">
+      <div class="card">
+        <p class="section-title">Masukkan Link / Kode Sesi</p>
+        <div class="link-row">
+          <input class="link-input" id="watch-input" placeholder="Tempel link atau kode sesi di sini..." />
+          <button class="btn btn-primary" onclick="startWatching()">Pantau</button>
+        </div>
+      </div>
+
+      <div class="card" id="watch-card" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+          <div>
+            <h2 id="watch-title">Memantau Lokasi</h2>
+            <p class="sub" id="watch-sub">Menunggu update...</p>
+          </div>
+          <span class="badge badge-off" id="watch-badge">
+            <span class="badge-dot"></span>
+            <span id="watch-status">Offline</span>
+          </span>
+        </div>
+        <div class="map-box">
+          <div class="map-placeholder" id="watch-placeholder">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M12 8v4l3 3"/>
+            </svg>
+            <p style="font-size:13px;margin-top:8px">Menunggu data lokasi...</p>
+          </div>
+          <iframe id="watch-map" allowfullscreen></iframe>
+        </div>
+        <p class="coords" id="watch-coords">—</p>
+        <div id="watch-history" style="margin-top:1rem"></div>
+      </div>
+    </div>
+
+    <div class="footer">
+      Powered by Firebase Realtime Database
+    </div>
+  </div>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
+    import { getDatabase, ref, set, onValue, off } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js';
+
+    // GANTI dengan konfigurasi Firebase Anda
+    const firebaseConfig = {
+
+
+
+      apiKey: "AIzaSyCf64P25MTBx8JJ92Qmlkz_H71kDC2TyPI",
+
+      authDomain: "shareloc-app-d77dc.firebaseapp.com",
+
+      databaseURL: "https://shareloc-app-d77dc-default-rtdb.asia-southeast1.firebasedatabase.app",
+
+      projectId: "shareloc-app-d77dc",
+
+      storageBucket: "shareloc-app-d77dc.firebasestorage.app",
+
+      messagingSenderId: "850203442428",
+
+      appId: "1:850203442428:web:f868e0b2fecd4cc73c6b79",
+
+      measurementId: "G-TZV9DRDNHB"
+
+    };
+
+    let app, database;
+
+    
+
+
+    
+    try {
+      app = initializeApp(firebaseConfig);
+      database = getDatabase(app);
+      window.firebaseDB = database;
+      window.firebaseRef = ref;
+      window.firebaseSet = set;
+      window.firebaseOnValue = onValue;
+      window.firebaseOff = off;
+    } catch (error) {
+      console.error('Firebase initialization error:', error);
+      showError('Gagal menghubungkan ke Firebase. Periksa konfigurasi Anda.');
+    }
+  </script>
+
+  <script>
+    let watchId = null;
+    let sessionId = null;
+    let startTime = null;
+    let updateCount = 0;
+    let currentLat = null, currentLng = null;
+    let durationTimer = null;
+    let watchInterval = null;
+    let watchDataRef = null;
+
+    function showError(message) {
+      const container = document.getElementById('error-container');
+      container.innerHTML = `<div class="alert alert-danger">${message}</div>`;
+      setTimeout(() => { container.innerHTML = ''; }, 5000);
+    }
+
+    function showInfo(message) {
+      const container = document.getElementById('error-container');
+      container.innerHTML = `<div class="alert alert-info">${message}</div>`;
+      setTimeout(() => { container.innerHTML = ''; }, 3000);
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab').forEach((t, i) => {
+        t.classList.toggle('active', (i === 0 && tab === 'share') || (i === 1 && tab === 'watch'));
+      });
+      document.getElementById('view-share').classList.toggle('active', tab === 'share');
+      document.getElementById('view-watch').classList.toggle('active', tab === 'watch');
+    }
+
+    function genId() {
+      return Math.random().toString(36).substr(2, 6).toUpperCase() + 
+             Math.random().toString(36).substr(2, 4).toUpperCase();
+    }
+
+    function updateMap(lat, lng, elId) {
+      const iframe = document.getElementById(elId);
+      const url = `https://maps.google.com/maps?q=${lat},${lng}&z=16&output=embed`;
+      iframe.src = url;
+      iframe.style.display = 'block';
+    }
+
+    async function saveLocation(id, lat, lng, accuracy, speed) {
+      if (!window.firebaseDB) {
+        showError('Firebase belum siap. Refresh halaman.');
+        return;
+      }
+
+      const data = {
+        lat: lat,
+        lng: lng,
+        accuracy: Math.round(accuracy),
+        speed: speed ? Math.round(speed * 3.6) : 0,
+        timestamp: Date.now()
+      };
+
+      try {
+        await window.firebaseSet(window.firebaseRef(window.firebaseDB, `locations/${id}`), data);
+      } catch (error) {
+        console.error('Error saving location:', error);
+        showError('Gagal menyimpan lokasi. Periksa koneksi internet Anda.');
+      }
+    }
+
+    function startSharing() {
+      if (!navigator.geolocation) {
+        showError('Browser Anda tidak mendukung GPS. Coba Chrome atau Firefox terbaru.');
+        return;
+      }
+
+      if (!window.firebaseDB) {
+        showError('Firebase belum siap. Refresh halaman dan coba lagi.');
+        return;
+      }
+
+      sessionId = genId();
+      startTime = Date.now();
+      updateCount = 0;
+
+      const link = `${window.location.origin}${window.location.pathname}?session=${sessionId}`;
+      document.getElementById('share-link').value = link;
+      document.getElementById('copy-btn').disabled = false;
+
+      document.getElementById('start-btn').style.display = 'none';
+      document.getElementById('stop-btn').style.display = 'flex';
+      
+      const badge = document.getElementById('status-badge');
+      badge.className = 'badge badge-live';
+      document.getElementById('status-text').textContent = 'Live';
+
+      durationTimer = setInterval(updateDuration, 1000);
+
+      watchId = navigator.geolocation.watchPosition(
+        pos => {
+          const { latitude: lat, longitude: lng, accuracy, speed } = pos.coords;
+          currentLat = lat;
+          currentLng = lng;
+          updateCount++;
+          
+          document.getElementById('stat-updates').textContent = updateCount;
+          document.getElementById('coords-text').textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+          document.getElementById('coord-block').style.display = 'block';
+          document.getElementById('map-placeholder').style.display = 'none';
+
+          const accPct = Math.max(0, Math.min(100, 100 - (accuracy / 50) * 100));
+          document.getElementById('acc-fill').style.width = accPct + '%';
+          document.getElementById('acc-text').textContent = Math.round(accuracy) + 'm';
+
+          if (speed !== null && speed > 0) {
+            document.getElementById('stat-speed').textContent = Math.round(speed * 3.6) + ' km/j';
+          }
+
+          document.getElementById('last-update').textContent = 'Update: ' + new Date().toLocaleTimeString('id-ID');
+          updateMap(lat, lng, 'map-iframe');
+          saveLocation(sessionId, lat, lng, accuracy, speed);
+        },
+        err => {
+          if (err.code === 1) {
+            showError('Izin lokasi ditolak. Aktifkan lokasi di pengaturan browser Anda.');
+          } else if (err.code === 2) {
+            showError('Lokasi tidak tersedia. Pastikan GPS aktif.');
+          } else {
+            showError('Terjadi kesalahan saat mengakses lokasi.');
+          }
+          stopSharing();
+        },
+        {
+          enableHighAccuracy: true,
+          maximumAge: 5000,
+          timeout: 15000
+        }
+      );
+
+      showInfo('Berbagi lokasi dimulai! Salin link dan bagikan.');
+    }
+
+    function stopSharing() {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      if (durationTimer) {
+        clearInterval(durationTimer);
+        durationTimer = null;
+      }
+      
+      document.getElementById('start-btn').style.display = 'flex';
+      document.getElementById('stop-btn').style.display = 'none';
+      
+      const badge = document.getElementById('status-badge');
+      badge.className = 'badge badge-off';
+      document.getElementById('status-text').textContent = 'Offline';
+      document.getElementById('last-update').textContent = 'Sesi berakhir';
+    }
+
+    function updateDuration() {
+      if (!startTime) return;
+      const sec = Math.floor((Date.now() - startTime) / 1000);
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      document.getElementById('stat-duration').textContent = m + ':' + String(s).padStart(2, '0');
+    }
+
+    function copyLink() {
+      const val = document.getElementById('share-link').value;
+      if (!val) return;
+
+      navigator.clipboard.writeText(val).then(() => {
+        const hint = document.getElementById('copy-hint');
+        hint.textContent = '✓ Link berhasil disalin ke clipboard!';
+        setTimeout(() => { hint.textContent = ''; }, 3000);
+      }).catch(() => {
+        document.getElementById('share-link').select();
+        document.execCommand('copy');
+        const hint = document.getElementById('copy-hint');
+        hint.textContent = '✓ Disalin!';
+        setTimeout(() => { hint.textContent = ''; }, 2000);
+      });
+    }
+
+    let historyEntries = [];
+
+    function startWatching() {
+      const input = document.getElementById('watch-input').value.trim();
+      if (!input) {
+        showError('Masukkan link atau kode sesi terlebih dahulu.');
+        return;
+      }
+
+      if (!window.firebaseDB) {
+        showError('Firebase belum siap. Refresh halaman dan coba lagi.');
+        return;
+      }
+
+      let sid = input;
+      const m = input.match(/session=([A-Z0-9]{10})/i);
+      if (m) {
+        sid = m[1].toUpperCase();
+      } else {
+        sid = input.replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 10);
+      }
+
+      if (sid.length < 6) {
+        showError('Kode sesi tidak valid.');
+        return;
+      }
+
+      document.getElementById('watch-card').style.display = 'block';
+      document.getElementById('watch-title').textContent = 'Sesi: ' + sid;
+      
+      const badge = document.getElementById('watch-badge');
+      badge.className = 'badge badge-live';
+      document.getElementById('watch-status').textContent = 'Memantau';
+
+      historyEntries = [];
+
+      // Stop listening to previous session
+      if (watchDataRef) {
+        window.firebaseOff(watchDataRef);
+      }
+
+      // Listen to Firebase realtime updates
+      watchDataRef = window.firebaseRef(window.firebaseDB, `locations/${sid}`);
+      
+      window.firebaseOnValue(watchDataRef, (snapshot) => {
+        const data = snapshot.val();
+        
+        if (!data) {
+          document.getElementById('watch-sub').textContent = 'Menunggu data lokasi...';
+          document.getElementById('watch-placeholder').style.display = 'flex';
+          document.getElementById('watch-map').style.display = 'none';
+          return;
+        }
+
+        const age = Math.round((Date.now() - data.timestamp) / 1000);
+        document.getElementById('watch-sub').textContent = 'Update ' + age + ' detik lalu';
+        document.getElementById('watch-coords').textContent = 
+          `${data.lat.toFixed(6)}, ${data.lng.toFixed(6)} · Akurasi ±${data.accuracy}m`;
+        
+        document.getElementById('watch-placeholder').style.display = 'none';
+        updateMap(data.lat, data.lng, 'watch-map');
+
+        // Update history
+        const exists = historyEntries.find(e => 
+          e.lat === data.lat && e.lng === data.lng && e.ts === data.timestamp
+        );
+        
+        if (!exists) {
+          historyEntries.unshift({
+            lat: data.lat,
+            lng: data.lng,
+            ts: data.timestamp
+          });
+          
+          if (historyEntries.length > 5) {
+            historyEntries = historyEntries.slice(0, 5);
+          }
+        }
+
+        const hEl = document.getElementById('watch-history');
+        hEl.innerHTML = '<p style="font-size:11px;color:var(--color-text-tertiary);margin-bottom:6px">Riwayat posisi terakhir</p>' +
+          historyEntries.map((e, i) => `
+            <div class="history-item">
+              <div class="history-dot${i === 0 ? ' current' : ''}"></div>
+              <span style="font-size:12px;color:var(--color-text-secondary);font-family:monospace">
+                ${e.lat.toFixed(5)}, ${e.lng.toFixed(5)}
+              </span>
+              <span style="font-size:11px;color:var(--color-text-tertiary);margin-left:auto">
+                ${new Date(e.ts).toLocaleTimeString('id-ID')}
+              </span>
+            </div>
+          `).join('');
+
+        // Update status badge
+        if (age > 60) {
+          badge.className = 'badge badge-off';
+          document.getElementById('watch-status').textContent = 'Tidak aktif';
+        } else {
+          badge.className = 'badge badge-live';
+          document.getElementById('watch-status').textContent = 'Live';
+        }
+      }, (error) => {
+        console.error('Error watching location:', error);
+        showError('Gagal memantau lokasi. Periksa kode sesi Anda.');
+      });
+    }
+
+    // Auto-load if session parameter exists
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      const sessionParam = params.get('session');
+      
+      if (sessionParam) {
+        switchTab('watch');
+        document.getElementById('watch-input').value = sessionParam;
+        setTimeout(() => {
+          startWatching();
+        }, 500);
+      }
+    });
+  </script>
+</body>
+</html>
